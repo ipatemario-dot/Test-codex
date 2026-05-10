@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIBROMAR — Gestiune Stocuri</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;min-height:100vh}
+.app{max-width:980px;margin:0 auto;padding:14px}
+
+/* ── Overlay selectie utilizator ─────────────────────────────────── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:100}
+.login-box{background:white;border-radius:14px;padding:32px 28px;width:360px;max-width:95vw;text-align:center}
+.login-box h2{font-size:20px;font-weight:700;margin-bottom:6px;color:#1A3A5C}
+.login-box p{font-size:13px;color:#777;margin-bottom:20px}
+.user-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.user-btn{padding:12px 16px;border:2px solid #e0e0e0;border-radius:9px;cursor:pointer;font-size:14px;font-weight:500;background:white;text-align:left;display:flex;align-items:center;gap:10px;transition:all .15s}
+.user-btn:hover{border-color:#185FA5;background:#f0f7ff}
+.user-btn .role-badge{font-size:11px;padding:2px 7px;border-radius:99px;margin-left:auto}
+.user-btn .role-badge.gest{background:#e3f2fd;color:#1565C0}
+.user-btn .role-badge.op{background:#e8f5e9;color:#2e7d32}
+.user-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+
+/* ── Header ─────────────────────────────────────────────────────── */
+.header{background:#1A3A5C;color:white;padding:12px 18px;border-radius:10px;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+.header-logo{font-size:17px;font-weight:700;flex:1}
+.header-sub{font-size:11px;opacity:.7;margin-top:2px}
+.user-chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border-radius:99px;padding:6px 12px 6px 7px;cursor:pointer;border:1.5px solid rgba(255,255,255,.2);transition:background .15s}
+.user-chip:hover{background:rgba(255,255,255,.2)}
+.user-chip-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.user-chip-name{font-size:13px;font-weight:500}
+.user-chip-role{font-size:10px;opacity:.75}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:#4CAF50;display:inline-block;margin-right:4px}
+.sync-dot.syncing{background:#FFC107;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── Gestiune tabs ────────────────────────────────────────────────── */
+.gest-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.gest-btn{padding:11px 14px;border:2px solid transparent;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;transition:all .15s;background:white;color:#666}
+.gest-btn.active-pafs{background:#185FA5;color:white;border-color:#185FA5}
+.gest-btn.active-ppc{background:#3B6D11;color:white;border-color:#3B6D11}
+.gest-btn:not([class*=active]):hover{background:#f5f5f5;border-color:#ddd}
+
+/* ── Sub tabs ─────────────────────────────────────────────────────── */
+.sub-tabs{display:flex;border-bottom:2px solid #e0e0e0;margin-bottom:14px;gap:2px}
+.sub-btn{padding:9px 16px;border:none;background:transparent;cursor:pointer;font-size:13px;color:#888;border-bottom:2px solid transparent;margin-bottom:-2px;font-weight:500;transition:color .2s}
+.sub-btn.active{color:#1A3A5C;border-bottom-color:#1A3A5C}
+.sub-btn.locked{opacity:.4;cursor:not-allowed}
+
+/* ── Cards ───────────────────────────────────────────────────────── */
+.card{background:white;border-radius:10px;padding:16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.mat-card{background:white;border-radius:10px;padding:13px 15px;margin-bottom:7px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid #ddd;transition:box-shadow .2s}
+.mat-card:hover{box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.mat-card.ok{border-left-color:#4CAF50}
+.mat-card.scazut{border-left-color:#FF9800}
+.mat-card.critic{border-left-color:#f44336}
+
+/* ── Form ────────────────────────────────────────────────────────── */
+.form-card{background:white;border-radius:10px;padding:18px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.form-grid{display:grid;gap:10px;margin-bottom:10px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g13{grid-template-columns:2fr 1fr}
+.g21{grid-template-columns:1fr 1fr 90px}
+@media(max-width:620px){.g2,.g3,.g13,.g21{grid-template-columns:1fr}}
+.field label{font-size:11px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;padding:9px 11px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;color:#1a1a2e;transition:border-color .2s;font-family:inherit}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#185FA5}
+.field textarea{min-height:60px;resize:vertical}
+
+/* ── Buttons ─────────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;border:1.5px solid #ddd;background:white;color:#333;transition:all .15s}
+.btn:hover{background:#f5f5f5}
+.btn.primary{color:white;border:none}
+.btn.danger{color:#f44336;border-color:#f44336}
+.btn.danger:hover{background:#fff5f5}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── Badges ──────────────────────────────────────────────────────── */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.badge.ok{background:#e8f5e9;color:#2e7d32}
+.badge.scazut{background:#fff3e0;color:#e65100}
+.badge.critic{background:#ffebee;color:#c62828}
+.badge.cat{background:#f0f0f0;color:#555}
+.badge.gest{background:#e3f2fd;color:#1565C0}
+.badge.op{background:#e8f5e9;color:#2e7d32}
+
+.sec-pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:white;padding:4px 12px;border-radius:99px;margin-bottom:8px;margin-top:6px}
+.stoc-row{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#555;margin:4px 0}
+.stoc-val{font-weight:600;color:#1a1a2e}
+.meta-row{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#777;margin-top:4px}
+.mov-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:8px;margin-bottom:4px;font-size:13px}
+.mov-row.in{background:#e8f5e9}.mov-row.out{background:#ffebee}
+.rpt-hdr{padding:7px 13px;border-radius:8px;font-size:13px;font-weight:600;color:white;margin-bottom:6px}
+.rpt-block{background:white;border-radius:8px;margin-bottom:13px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.rpt-row{display:flex;justify-content:space-between;align-items:center;padding:9px 13px;border-bottom:1px solid #f0f0f0;font-size:13px}
+.rpt-row:last-child{border:none}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:13px}
+.stat{background:white;border-radius:8px;padding:13px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.stat-val{font-size:26px;font-weight:700}
+.stat-lbl{font-size:11px;color:#888;margin-top:2px;text-transform:uppercase;letter-spacing:.03em}
+.empty{text-align:center;padding:36px 20px;color:#aaa}
+.empty .ico{font-size:36px;margin-bottom:10px}
+.divider{height:1px;background:#f0f0f0;margin:14px 0}
+.flex-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.section-title{font-size:15px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+/* ── Settings tab ────────────────────────────────────────────────── */
+.user-row{display:flex;align-items:center;gap:10px;padding:10px 14px;background:white;border-radius:8px;margin-bottom:6px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.user-row .u-name{flex:1;font-size:14px;font-weight:500}
+
+/* ── Toast ───────────────────────────────────────────────────────── */
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:white;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:500;opacity:0;transition:opacity .3s;pointer-events:none;z-index:200;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────
+const GESTIUNI = [
+  {id:"pafs", label:"PAFS — Fibra de Sticla", color:"#185FA5", bg:"#E6F1FB"},
+  {id:"ppc",  label:"PP-C — Polipropilena",   color:"#3B6D11", bg:"#EAF3DE"}
+];
+const UM_OPTS = ["kg","m²","bucata","L","pcs","box","set","t","ml","m","rola","unitate"];
+const PLATA_OPTS = ["La termen","In avans","La livrare","Partial avans"];
+const AVATAR_COLORS = ["#185FA5","#3B6D11","#7B1FA2","#C62828","#E65100","#00695C","#1565C0","#4527A0"];
+const EMPTY_MAT = {id:null,denumire:"",categorie:"",um:"kg",sectie:"",stoc:0,stocMin:0,producator:"",furnizor:"",timpLivrare:"",cantMin:"",tipPlata:"La termen",note:""};
+const EMPTY_USER = {id:null,name:"",role:"operator",active:true};
+
+// ── State ──────────────────────────────────────────────────────────────────
+let DB = {users:[],mats:{pafs:[],ppc:[]},movs:{pafs:[],ppc:[]}};
+let S = {
+  loaded:false, syncing:false, lastSync:null,
+  showLogin:true,
+  activeUserId: parseInt(localStorage.getItem("fbr_uid")||"0")||null,
+  gest:"pafs", tab:"materiale",
+  showMatForm:false, editMatId:null, matForm:{...EMPTY_MAT},
+  movForm:{matId:"",type:"IN",qty:"",ref:"",by:""},
+  reportDate:new Date().toISOString().slice(0,10),
+  delConfirm:null,
+  showUserForm:false, editUserId:null, userForm:{...EMPTY_USER},
+  delUserConfirm:null
+};
+
+// ── API ────────────────────────────────────────────────────────────────────
+async function loadDB(){
+  try{const r=await fetch('/api/data');DB=await r.json();if(!DB.users)DB.users=[];S.lastSync=new Date();}
+  catch(e){showToast("Eroare conexiune server!");}
+}
+async function saveDB(){
+  S.syncing=true;render();
+  try{await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(DB)});S.lastSync=new Date();}
+  catch(e){showToast("Eroare salvare!");}
+  S.syncing=false;render();
+}
+setInterval(async()=>{if(!S.showMatForm&&!S.showUserForm){await loadDB();render();}},20000);
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmt=n=>(Math.round((n||0)*100)/100).toLocaleString('ro-RO',{minimumFractionDigits:0,maximumFractionDigits:2});
+function initials(name){return name.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2)||'?';}
+function avatarColor(name){let h=0;for(let c of name)h=(h*31+c.charCodeAt(0))%AVATAR_COLORS.length;return AVATAR_COLORS[h];}
+function getStatus(m){
+  if(!m.stoc||m.stoc<=0)return{label:"Lipsa stoc",cls:"critic"};
+  if(m.stocMin&&m.stoc<m.stocMin)return{label:"Critic",cls:"critic"};
+  if(m.stocMin&&m.stoc<m.stocMin*1.2)return{label:"Scazut",cls:"scazut"};
+  return{label:"OK",cls:"ok"};
+}
+function getActiveUser(){return DB.users.find(u=>u.id===S.activeUserId)||null;}
+function isGestionar(){const u=getActiveUser();return u&&u.role==="gestionar";}
+function timeAgo(d){if(!d)return"";const s=Math.floor((new Date()-d)/1000);if(s<60)return"acum";if(s<3600)return`acum ${Math.floor(s/60)} min`;return d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400);}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function render(){
+  if(!S.loaded)return;
+  const activeUser=getActiveUser();
+  const isGest=isGestionar();
+  const g=S.gest;
+  const gi=GESTIUNI.find(x=>x.id===g);
+  const mats=DB.mats[g]||[];
+  const movs=DB.movs[g]||[];
+  const critCount=mats.filter(m=>getStatus(m).cls==="critic").length;
+  const lowCount=mats.filter(m=>getStatus(m).cls==="scazut").length;
+  const dayMovs=movs.filter(m=>m.date===S.reportDate);
+
+  let html="";
+
+  // ── Login overlay ─────────────────────────────────────────────────
+  if(S.showLogin||!activeUser){
+    html+=`<div class="overlay" id="overlay">
+      <div class="login-box">
+        <div style="font-size:32px;margin-bottom:8px">🏭</div>
+        <h2>FIBROMAR Gestiune Stocuri</h2>
+        <p>Selectati utilizatorul pentru a continua</p>
+        <div class="user-list">
+          ${DB.users.filter(u=>u.active).map(u=>`
+            <button class="user-btn" onclick="selectUser(${u.id})">
+              <div class="user-avatar" style="background:${avatarColor(u.name)};color:white">${initials(u.name)}</div>
+              <span>${esc(u.name)}</span>
+              <span class="role-badge ${u.role==='gestionar'?'gest':'op'}">${u.role==='gestionar'?'Gestionar':'Operator'}</span>
+            </button>`).join("")}
+        </div>
+        <div style="font-size:12px;color:#bbb;margin-top:4px">Utilizatorii se gestioneaza din tab-ul Setari (cont gestionar)</div>
+      </div>
+    </div>`;
+  }
+
+  // ── Header ────────────────────────────────────────────────────────
+  html+=`<div class="header">
+    <div style="flex:1">
+      <div class="header-logo">🏭 FIBROMAR — Gestiunea Materiei Prime</div>
+      <div class="header-sub">
+        <span class="sync-dot${S.syncing?' syncing':''}"></span>
+        ${S.syncing?"Se salveaza...":(S.lastSync?"Sincronizat "+timeAgo(S.lastSync):"Offline")}
+        &nbsp;·&nbsp; ${mats.length} materiale${critCount?` · ${critCount} critic`:""}${lowCount?` · ${lowCount} scazut`:""}
+      </div>
+    </div>
+    ${activeUser?`
+    <div class="user-chip" onclick="switchUser()" title="Schimba utilizatorul">
+      <div class="user-chip-avatar" style="background:${avatarColor(activeUser.name)};color:white">${initials(activeUser.name)}</div>
+      <div>
+        <div class="user-chip-name">${esc(activeUser.name)}</div>
+        <div class="user-chip-role">${activeUser.role==='gestionar'?'Gestionar':'Operator'} ▾</div>
+      </div>
+    </div>`:""}
+  </div>`;
+
+  // ── Gestiune tabs ─────────────────────────────────────────────────
+  html+=`<div class="gest-tabs">
+    ${GESTIUNI.map(gx=>`<button class="gest-btn${S.gest===gx.id?' active-'+gx.id:''}" onclick="switchGest('${gx.id}')">${gx.label}</button>`).join("")}
+  </div>`;
+
+  // ── Sub-tabs ──────────────────────────────────────────────────────
+  const tabs=[["materiale","📦 Materiale"],["miscari","↕ Miscari"],["raport","📋 Raport"],["setari","⚙ Setari"]];
+  html+=`<div class="sub-tabs">
+    ${tabs.map(([id,lbl])=>{
+      const locked=id==="setari"&&!isGest;
+      return `<button class="sub-btn${S.tab===id?' active':''}${locked?' locked':''}" onclick="${locked?'showToast(\"Doar gestionarii pot accesa Setarile!\")':("switchTab('"+id+"')")}">${lbl}${locked?' 🔒':''}</button>`;
+    }).join("")}
+  </div>`;
+
+  // ═══ TAB: MATERIALE ═══════════════════════════════════════════════
+  if(S.tab==="materiale"){
+    html+=`<div class="stats-grid">
+      <div class="stat"><div class="stat-val" style="color:${gi.color}">${mats.length}</div><div class="stat-lbl">Materiale</div></div>
+      <div class="stat"><div class="stat-val" style="color:#f44336">${critCount}</div><div class="stat-lbl">Critic</div></div>
+      <div class="stat"><div class="stat-val" style="color:#FF9800">${lowCount}</div><div class="stat-lbl">Scazut</div></div>
+    </div>`;
+
+    if(isGest){
+      if(S.showMatForm){
+        const f=S.matForm;
+        html+=`<div class="form-card" style="border:2px solid ${gi.color}">
+          <div class="section-title" style="color:${gi.color}">${S.editMatId?"✏️ Editeaza material":"➕ Adauga material nou"}</div>
+          <div class="form-grid g21">
+            <div class="field" style="grid-column:1/3"><label>Denumire material *</label><input id="f-den" value="${esc(f.denumire)}" placeholder="ex: Corecombomat 300"></div>
+            <div class="field"><label>UM *</label><select id="f-um">${UM_OPTS.map(u=>`<option${f.um===u?" selected":""}>${u}</option>`).join("")}</select></div>
+          </div>
+          <div class="form-grid g3">
+            <div class="field"><label>Categorie</label><input id="f-cat" value="${esc(f.categorie)}" placeholder="ex: Rasina, Armare"></div>
+            <div class="field"><label>Sectie / Hala</label><input id="f-sec" value="${esc(f.sectie)}" placeholder="ex: Hala 1 – RTM Light"></div>
+            <div class="field"><label>Tip plata</label><select id="f-plata">${PLATA_OPTS.map(p=>`<option${f.tipPlata===p?" selected":""}>${p}</option>`).join("")}</select></div>
+          </div>
+          <div class="form-grid g2">
+            <div class="field"><label>Producator</label><input id="f-prod" value="${esc(f.producator)}" placeholder="ex: Firma Italia SRL"></div>
+            <div class="field"><label>Furnizor *</label><input id="f-furn" value="${esc(f.furnizor)}" placeholder="ex: C-L Composites"></div>
+          </div>
+          <div class="form-grid g3">
+            <div class="field"><label>Timp livrare (zile)</label><input id="f-livrare" type="number" value="${esc(f.timpLivrare)}" placeholder="ex: 14"></div>
+            <div class="field"><label>Cant. min. comanda</label><input id="f-cantmin" type="number" value="${esc(f.cantMin)}" placeholder="ex: 100"></div>
+            <div class="field"><label>Stoc minim recomanda</label><input id="f-stocmin" type="number" step="0.01" value="${f.stocMin||0}"></div>
+          </div>
+          <div class="form-grid g2" style="margin-bottom:10px">
+            <div class="field"><label>Stoc initial</label><input id="f-stoc" type="number" step="0.01" value="${f.stoc||0}"></div>
+            <div class="field"><label>Note / Observatii</label><input id="f-note" value="${esc(f.note)}" placeholder="Optionale"></div>
+          </div>
+          <div class="flex-row">
+            <button class="btn primary" style="background:${gi.color}" onclick="saveMat()">${S.editMatId?"💾 Salveaza":"✅ Adauga"}</button>
+            <button class="btn" onclick="cancelMatForm()">Anuleaza</button>
+          </div>
+        </div>`;
+      } else {
+        html+=`<div style="display:flex;justify-content:flex-end;margin-bottom:11px">
+          <button class="btn primary" style="background:${gi.color}" onclick="newMat()">➕ Adauga material</button>
+        </div>`;
+      }
+    }
+
+    if(mats.length===0){
+      html+=`<div class="empty"><div class="ico">📦</div><p>Nu exista materiale in aceasta gestiune.${isGest?"<br><small>Apasati «Adauga material» pentru a incepe.</small>":""}</p></div>`;
+    } else {
+      const sectii=[...new Set(mats.map(m=>m.sectie||"Fara sectie"))];
+      sectii.forEach(sec=>{
+        html+=`<div class="sec-pill" style="background:${gi.color}">📍 ${esc(sec)}</div>`;
+        mats.filter(m=>(m.sectie||"Fara sectie")===sec).forEach(m=>{
+          const st=getStatus(m);
+          html+=`<div class="mat-card ${st.cls}">
+            <div style="display:flex;align-items:flex-start;gap:8px">
+              <div style="flex:1;min-width:0">
+                <div class="flex-row" style="margin-bottom:4px">
+                  <span style="font-size:15px;font-weight:600">${esc(m.denumire)}</span>
+                  ${m.categorie?`<span class="badge cat">${esc(m.categorie)}</span>`:""}
+                  <span class="badge ${st.cls}" style="margin-left:auto">${st.label}</span>
+                </div>
+                <div class="stoc-row">
+                  <span>Stoc: <span class="stoc-val">${fmt(m.stoc)} ${esc(m.um)}</span></span>
+                  ${m.stocMin?`<span>Minim: <span class="stoc-val">${fmt(m.stocMin)} ${esc(m.um)}</span></span>`:""}
+                  ${m.cantMin?`<span>Cmd.min: <span class="stoc-val">${fmt(m.cantMin)} ${esc(m.um)}</span></span>`:""}
+                </div>
+                <div class="meta-row">
+                  ${m.furnizor?`<span>🏪 ${esc(m.furnizor)}</span>`:""}
+                  ${m.producator?`<span>🏭 ${esc(m.producator)}</span>`:""}
+                  ${m.timpLivrare?`<span>⏱ ${esc(m.timpLivrare)} zile</span>`:""}
+                  ${m.tipPlata?`<span>💳 ${esc(m.tipPlata)}</span>`:""}
+                </div>
+                ${m.note?`<div style="font-size:11px;color:#999;margin-top:5px;font-style:italic">📝 ${esc(m.note)}</div>`:""}
+              </div>
+              ${isGest?`<div class="flex-row" style="flex-shrink:0;margin-left:8px">
+                ${S.delConfirm===m.id?`
+                  <button class="btn sm danger" onclick="delMatOk(${m.id})">Sterge definitiv</button>
+                  <button class="btn sm" onclick="delCancel()">Nu</button>
+                `:`
+                  <button class="btn sm" onclick="editMat(${m.id})">✏️</button>
+                  <button class="btn sm danger" onclick="delAsk(${m.id})">🗑</button>
+                `}
+              </div>`:""}
+            </div>
+          </div>`;
+        });
+      });
+    }
+  }
+
+  // ═══ TAB: MISCARI ═════════════════════════════════════════════════
+  if(S.tab==="miscari"){
+    const mf=S.movForm;
+    const autofillBy=activeUser?activeUser.name:"";
+    const btnColor=mf.type==="IN"?"#3B6D11":"#A32D2D";
+    html+=`<div class="card">
+      <div class="section-title">Inregistreaza miscare stoc</div>
+      <div class="form-grid g13">
+        <div class="field"><label>Material</label>
+          <select id="m-mat" onchange="mfSet('matId',this.value)">
+            <option value="">— Selectati —</option>
+            ${mats.map(m=>`<option value="${m.id}"${mf.matId==m.id?" selected":""}>${esc(m.denumire)} (${m.um}) — stoc: ${fmt(m.stoc)}</option>`).join("")}
+          </select></div>
+        <div class="field"><label>Tip miscare</label>
+          <select id="m-type" onchange="mfSet('type',this.value)">
+            <option value="IN"${mf.type==="IN"?" selected":""}>IN — Receptie</option>
+            <option value="OUT"${mf.type==="OUT"?" selected":""}>OUT — Consum</option>
+          </select></div>
+      </div>
+      <div class="form-grid g3">
+        <div class="field"><label>Cantitate</label>
+          <input id="m-qty" type="number" min="0.01" step="0.01" value="${esc(mf.qty)}" placeholder="0" oninput="mfSet('qty',this.value)"></div>
+        <div class="field"><label>Referinta / Nr. Lucrare</label>
+          <input id="m-ref" value="${esc(mf.ref)}" placeholder="ex: PO-2024-001" oninput="mfSet('ref',this.value)"></div>
+        <div class="field"><label>Operator</label>
+          <input id="m-by" value="${esc(mf.by||autofillBy)}" oninput="mfSet('by',this.value)"></div>
+      </div>
+      <button class="btn primary" style="background:${btnColor}" onclick="logMov()">
+        ${mf.type==="IN"?"✅ Confirma receptie":"📤 Confirma consum"}
+      </button>
+    </div>`;
+
+    if(movs.length===0){
+      html+=`<div class="empty"><div class="ico">↕️</div><p>Nu exista miscari inregistrate.</p></div>`;
+    } else {
+      html+=`<div style="font-size:12px;color:#aaa;margin-bottom:8px;text-align:right">Ultimele 30 miscari · total: ${movs.length}</div>`;
+      [...movs].reverse().slice(0,30).forEach(mv=>{
+        html+=`<div class="mov-row ${mv.type==="IN"?"in":"out"}">
+          <span class="badge ${mv.type==="IN"?"ok":"critic"}">${mv.type}</span>
+          <span style="flex:1;font-weight:500">${esc(mv.matName)}</span>
+          <span style="font-weight:600;color:${mv.type==="IN"?"#2e7d32":"#c62828"}">${mv.type==="IN"?"+":"-"}${fmt(mv.qty)} ${esc(mv.um)}</span>
+          <span style="font-size:11px;color:#888;margin-left:6px">${mv.date} ${mv.time||""}${mv.by?" · "+esc(mv.by):""}${mv.ref?" · "+esc(mv.ref):""}</span>
+        </div>`;
+      });
+    }
+  }
+
+  // ═══ TAB: RAPORT ══════════════════════════════════════════════════
+  if(S.tab==="raport"){
+    const inM=dayMovs.filter(m=>m.type==="IN");
+    const outM=dayMovs.filter(m=>m.type==="OUT");
+    html+=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+      <span style="font-size:15px;font-weight:600">Raport zilnic</span>
+      <input type="date" value="${S.reportDate}" onchange="S.reportDate=this.value;render()"
+        style="padding:7px 10px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;background:white">
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-val" style="color:#2e7d32">${inM.length}</div><div class="stat-lbl">Receptii</div></div>
+      <div class="stat"><div class="stat-val" style="color:#c62828">${outM.length}</div><div class="stat-lbl">Consum</div></div>
+      <div class="stat"><div class="stat-val" style="color:#555">${dayMovs.length}</div><div class="stat-lbl">Total</div></div>
+    </div>`;
+    [["IN","✅ Receptii marfa","#3B6D11",inM],["OUT","📤 Consum productie","#A32D2D",outM]].forEach(([type,title,color,items])=>{
+      html+=`<div class="rpt-hdr" style="background:${color}">${title} — ${items.length} inregistrari</div>`;
+      if(items.length===0){
+        html+=`<div style="background:white;border-radius:8px;padding:13px;font-size:13px;color:#aaa;text-align:center;margin-bottom:12px">Nu exista inregistrari.</div>`;
+      } else {
+        html+=`<div class="rpt-block">`;
+        items.forEach(mv=>{
+          html+=`<div class="rpt-row">
+            <div>
+              <div style="font-weight:500">${esc(mv.matName)}</div>
+              <div style="font-size:11px;color:#888">${mv.time||""}${mv.by?" · "+esc(mv.by):""}${mv.ref?" · "+esc(mv.ref):""}</div>
+            </div>
+            <div style="font-weight:600;color:${type==="IN"?"#2e7d32":"#c62828"}">${type==="IN"?"+":"-"}${fmt(mv.qty)} ${esc(mv.um)}</div>
+          </div>`;
+        });
+        html+=`</div>`;
+      }
+    });
+  }
+
+  // ═══ TAB: SETARI (gestionar only) ═════════════════════════════════
+  if(S.tab==="setari"&&isGest){
+    html+=`<div class="section-title">👤 Utilizatori si gestionari</div>`;
+
+    // User form
+    if(S.showUserForm){
+      const uf=S.userForm;
+      html+=`<div class="form-card" style="border:2px solid #185FA5;margin-bottom:14px">
+        <div class="section-title" style="color:#185FA5">${S.editUserId?"✏️ Editeaza utilizator":"➕ Adauga utilizator"}</div>
+        <div class="form-grid g2">
+          <div class="field"><label>Nume complet *</label><input id="u-name" value="${esc(uf.name)}" placeholder="ex: Ion Popescu"></div>
+          <div class="field"><label>Rol</label>
+            <select id="u-role">
+              <option value="gestionar"${uf.role==="gestionar"?" selected":""}>Gestionar (acces complet)</option>
+              <option value="operator"${uf.role==="operator"?" selected":""}>Operator (doar miscari stoc)</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex-row">
+          <button class="btn primary" style="background:#185FA5" onclick="saveUser()">${S.editUserId?"💾 Salveaza":"✅ Adauga"}</button>
+          <button class="btn" onclick="cancelUserForm()">Anuleaza</button>
+        </div>
+      </div>`;
+    } else {
+      html+=`<div style="display:flex;justify-content:flex-end;margin-bottom:11px">
+        <button class="btn primary" style="background:#185FA5" onclick="newUser()">➕ Adauga utilizator</button>
+      </div>`;
+    }
+
+    // Users list
+    DB.users.forEach(u=>{
+      const isMe=u.id===S.activeUserId;
+      html+=`<div class="user-row">
+        <div class="user-avatar" style="background:${avatarColor(u.name)};color:white;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0">${initials(u.name)}</div>
+        <div style="flex:1">
+          <div style="font-size:14px;font-weight:600">${esc(u.name)}${isMe?' <span style="font-size:11px;color:#185FA5">(tu)</span>':""}</div>
+          <div style="font-size:12px;color:#888">${u.role==="gestionar"?"Gestionar — acces complet":"Operator — doar miscari stoc"}</div>
+        </div>
+        <span class="badge ${u.role==='gestionar'?'gest':'op'}">${u.role==='gestionar'?'Gestionar':'Operator'}</span>
+        ${S.delUserConfirm===u.id?`
+          <button class="btn sm danger" onclick="delUserOk(${u.id})">Sterge</button>
+          <button class="btn sm" onclick="S.delUserConfirm=null;render()">Nu</button>
+        `:`
+          <button class="btn sm" onclick="editUser(${u.id})">✏️</button>
+          ${!isMe?`<button class="btn sm danger" onclick="S.delUserConfirm=${u.id};render()">🗑</button>`:""}
+        `}
+      </div>`;
+    });
+
+    html+=`<div class="divider"></div>
+    <div class="section-title">ℹ️ Info gestiune curenta</div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px">
+        <div><span style="color:#888">Gestiune activa:</span> <strong>${gi.label}</strong></div>
+        <div><span style="color:#888">Total materiale:</span> <strong>${mats.length}</strong></div>
+        <div><span style="color:#888">Total miscari:</span> <strong>${movs.length}</strong></div>
+        <div><span style="color:#888">Ultima sincronizare:</span> <strong>${S.lastSync?S.lastSync.toLocaleTimeString('ro-RO'):"—"}</strong></div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('root').innerHTML=html;
+  // Auto-fill operator from active user
+  const mByEl=document.getElementById('m-by');
+  if(mByEl&&!S.movForm.by&&activeUser) mByEl.value=activeUser.name;
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────
+function selectUser(id){
+  S.activeUserId=id;localStorage.setItem("fbr_uid",id);
+  S.showLogin=false;S.movForm.by=(DB.users.find(u=>u.id===id)||{name:""}).name;
+  render();showToast("Bun venit, "+(DB.users.find(u=>u.id===id)||{name:"?"}).name+"!");
+}
+function switchUser(){S.showLogin=true;render();}
+function switchGest(g){S.gest=g;S.tab="materiale";S.showMatForm=false;S.delConfirm=null;render();}
+function switchTab(t){S.tab=t;S.showMatForm=false;S.showUserForm=false;S.delConfirm=null;render();}
+
+// Mat form
+function newMat(){S.matForm={...EMPTY_MAT};S.editMatId=null;S.showMatForm=true;render();window.scrollTo(0,0);}
+function cancelMatForm(){S.showMatForm=false;S.matForm={...EMPTY_MAT};S.editMatId=null;render();}
+function readMatForm(){
+  return{...S.matForm,
+    denumire:document.getElementById("f-den")?.value||"",
+    categorie:document.getElementById("f-cat")?.value||"",
+    um:document.getElementById("f-um")?.value||"kg",
+    producator:document.getElementById("f-prod")?.value||"",
+    furnizor:document.getElementById("f-furn")?.value||"",
+    timpLivrare:document.getElementById("f-livrare")?.value||"",
+    cantMin:document.getElementById("f-cantmin")?.value||"",
+    tipPlata:document.getElementById("f-plata")?.value||"La termen",
+    sectie:document.getElementById("f-sec")?.value||"",
+    stoc:parseFloat(document.getElementById("f-stoc")?.value)||0,
+    stocMin:parseFloat(document.getElementById("f-stocmin")?.value)||0,
+    note:document.getElementById("f-note")?.value||""};
+}
+function saveMat(){
+  const f=readMatForm();const g=S.gest;
+  if(!f.denumire.trim()){showToast("⚠ Completati denumirea!");return;}
+  if(S.editMatId===null){DB.mats[g]=[...(DB.mats[g]||[]),{...f,id:Date.now()}];showToast("✅ Material adaugat!");}
+  else{DB.mats[g]=(DB.mats[g]||[]).map(m=>m.id===S.editMatId?{...f,id:S.editMatId}:m);showToast("✅ Material actualizat!");}
+  saveDB();S.showMatForm=false;S.matForm={...EMPTY_MAT};S.editMatId=null;render();
+}
+function editMat(id){
+  const m=(DB.mats[S.gest]||[]).find(m=>m.id===id);if(!m)return;
+  S.matForm={...m};S.editMatId=id;S.showMatForm=true;render();window.scrollTo(0,0);
+}
+function delAsk(id){S.delConfirm=id;render();}
+function delCancel(){S.delConfirm=null;render();}
+function delMatOk(id){DB.mats[S.gest]=(DB.mats[S.gest]||[]).filter(m=>m.id!==id);saveDB();S.delConfirm=null;showToast("🗑 Sters!");render();}
+
+// Movement
+function mfSet(k,v){S.movForm[k]=v;render();}
+function logMov(){
+  const mf=S.movForm;const qty=parseFloat(mf.qty);const g=S.gest;
+  if(!mf.matId||!qty||qty<=0){showToast("⚠ Selectati material si introduceti cantitatea!");return;}
+  const mat=(DB.mats[g]||[]).find(m=>m.id==mf.matId);if(!mat)return;
+  const byVal=document.getElementById("m-by")?.value||mf.by||(getActiveUser()||{name:""}).name;
+  DB.mats[g]=(DB.mats[g]||[]).map(m=>{
+    if(m.id==mf.matId){const ns=mf.type==="IN"?(m.stoc||0)+qty:Math.max(0,(m.stoc||0)-qty);return{...m,stoc:Math.round(ns*100)/100};}
+    return m;
+  });
+  const now=new Date();
+  DB.movs[g]=[...(DB.movs[g]||[]),{id:Date.now(),date:now.toISOString().slice(0,10),time:now.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}),type:mf.type,matId:+mf.matId,matName:mat.denumire,um:mat.um,qty,ref:mf.ref,by:byVal}];
+  saveDB();S.movForm={matId:"",type:"IN",qty:"",ref:"",by:""};
+  showToast(mf.type==="IN"?"✅ Receptie confirmata!":"📤 Consum inregistrat!");render();
+}
+
+// Users
+function newUser(){S.userForm={...EMPTY_USER};S.editUserId=null;S.showUserForm=true;render();}
+function cancelUserForm(){S.showUserForm=false;S.userForm={...EMPTY_USER};S.editUserId=null;render();}
+function saveUser(){
+  const name=document.getElementById("u-name")?.value?.trim()||"";
+  const role=document.getElementById("u-role")?.value||"operator";
+  if(!name){showToast("⚠ Introduceti numele!");return;}
+  if(S.editUserId===null){DB.users=[...DB.users,{id:Date.now(),name,role,active:true}];showToast("✅ Utilizator adaugat!");}
+  else{DB.users=DB.users.map(u=>u.id===S.editUserId?{...u,name,role}:u);showToast("✅ Utilizator actualizat!");}
+  saveDB();S.showUserForm=false;S.editUserId=null;render();
+}
+function editUser(id){
+  const u=DB.users.find(u=>u.id===id);if(!u)return;
+  S.userForm={...u};S.editUserId=id;S.showUserForm=true;render();
+}
+function delUserOk(id){
+  if(id===S.activeUserId){showToast("Nu te poti sterge pe tine insuti!");S.delUserConfirm=null;render();return;}
+  DB.users=DB.users.filter(u=>u.id!==id);saveDB();S.delUserConfirm=null;showToast("🗑 Utilizator sters!");render();
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+loadDB().then(()=>{
+  S.loaded=true;
+  const savedId=parseInt(localStorage.getItem("fbr_uid")||"0");
+  if(savedId&&DB.users.find(u=>u.id===savedId&&u.active)){
+    S.activeUserId=savedId;S.showLogin=false;
+    const u=DB.users.find(u=>u.id===savedId);
+    if(u)S.movForm.by=u.name;
+  }
+  render();
+});
+</script>
+</body>
+</html>
